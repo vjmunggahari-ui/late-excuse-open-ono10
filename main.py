@@ -103,6 +103,25 @@ def output_path():
     return os.path.join(out_dir, "entry.txt")
 
 
+def verify(path):
+    """Read entry.txt back and prove it is exactly the line.
+
+    The self-check guards the three ways this entry could
+    silently break: a line that grew past the 180-character
+    cap during editing, a stray second line, or bytes on
+    disk that differ from the line in source. Any failure
+    raises instead of shipping a wrong entry.
+    """
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    expected = (LINE + "\n").encode("utf-8")
+    assert raw == expected, (raw, expected)
+    text = raw.decode("utf-8")
+    assert text.count("\n") == 1 and text.endswith("\n")
+    assert len(text.rstrip("\n")) == len(LINE) <= MAX_CHARS
+    return len(raw)
+
+
 def main():
     assert len(LINE) <= MAX_CHARS, len(LINE)
     assert "\n" not in LINE
@@ -110,7 +129,8 @@ def main():
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(LINE + "\n")
-    print(f"{LINE} ({len(LINE)} chars) -> {path}")
+    size = verify(path)
+    print(f"{LINE} ({len(LINE)} chars, {size} bytes) -> {path}")
 
 
 if __name__ == "__main__":
